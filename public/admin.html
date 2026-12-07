@@ -598,7 +598,7 @@ if(TOKEN){cargar();retos()}
 
 /* ---- catálogo ---- */
 let CATALOGO_DB=[];
-async function cargarCatalogo(){try{const r=await X('catalogo_admin_listar');CATALOGO_DB=r.catalogo||[];pintarCatalogo()}catch(e){toast(e.message,1)}}
+async function cargarCatalogo(){$('ct-lista').innerHTML='<p class="hint">Cargando…</p>';try{const r=await X('catalogo_admin_listar');CATALOGO_DB=r.catalogo||[];pintarCatalogo()}catch(e){$('ct-lista').innerHTML='<p class="hint" style="color:var(--bad)">Error: '+esc(e.message)+'</p>';toast(e.message,1)}}
 function filtrarCatalogo(){const q=($('ct_q').value||'').trim().toLowerCase();
 $('ct-lista').querySelectorAll('.ct-row').forEach(r=>{r.hidden=!!(q&&!r.dataset.n.toLowerCase().includes(q))})}
 function pintarCatalogo(){

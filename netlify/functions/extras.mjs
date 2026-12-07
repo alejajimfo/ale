@@ -12,8 +12,8 @@ const PASO_MIN_OPINION = 5; // alquiler: desde «Evento» en adelante el cliente
 
 let _listo;
 function esquemaExtra() {
-  if (!_listo) {
-    _listo = (async () => {
+  if (_listo) return _listo;
+  _listo = (async () => {
       await ensureSchema();
       await q(`ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS recogida text`);
       await q(`CREATE TABLE IF NOT EXISTS opiniones (
@@ -67,8 +67,21 @@ function esquemaExtra() {
   creado timestamptz NOT NULL DEFAULT now(),
   actualizado timestamptz NOT NULL DEFAULT now()
 )`);
+      // Catálogo de artículos gestionado desde el admin
+      await q(`CREATE TABLE IF NOT EXISTS catalogo (
+        id serial PRIMARY KEY,
+        slug text NOT NULL UNIQUE,
+        nombre text NOT NULL,
+        precio int NOT NULL DEFAULT 0,
+        precio_oferta int,
+        categoria int NOT NULL DEFAULT 1,
+        descripcion text,
+        etiqueta text,
+        visible boolean NOT NULL DEFAULT true,
+        orden int NOT NULL DEFAULT 0,
+        slug_relacionado text
+      )`);
     })().catch((e) => { _listo = null; throw e; });
-  }
   return _listo;
 }
 
