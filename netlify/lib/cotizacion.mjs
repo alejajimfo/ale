@@ -96,24 +96,45 @@ export async function cotizacionPdf(p) {
   // Totales
   const suma = items.reduce((a, it) => a + it.c * it.p, 0);
   const bruto = items.length ? suma : (p.total || 0);
-  // descuento: primero toma p.descuento (campo explícito), si no hay, calcula diferencia bruto-total
   const descCampo = Math.max(0, parseInt(p.descuento, 10) || 0);
   const descCalculado = items.length && p.total > 0 && p.total < bruto ? bruto - p.total : 0;
   const desc = descCampo || descCalculado;
   const neto = Math.max(0, bruto - desc);
   const abono = p.abonado || 0;
   const saldo = Math.max(0, neto - abono);
-  // Etiqueta del descuento: si tiene nombre/código se muestra, si no dice solo "Descuento"
   const nombreDesc = p.nombre_descuento ? limpia(p.nombre_descuento) : '';
-  const etiqDesc = nombreDesc ? `Desc. ${nombreDesc}` : 'Descuento';
-  // Filas de totales según si se muestran o no los valores individuales
+
+  // El bloque de totales siempre ocupa el ancho derecho desde la columna 2 de la tabla CON valores
+  // (xs_full[2]) para que el cuadro quede alineado sin importar cuántas columnas tenga la tabla.
+  const colsFull = [{ w: 40 }, { w: 322 }, { w: 50 }, { w: 60 }, { w: 60 }];
+  const xsFull = []; let accF = MX; for (const c of colsFull) { xsFull.push(accF); accF += c.w; }
+  const tablaWFull = accF - MX;
+  const tx = xsFull[2], tw = tablaWFull - (tx - MX), LW = 100;
+
+  // Filas: con valores muestra bruto y la fila de descuento con monto; sin valores muestra solo el neto
   const filasT = mostrarVal
-    ? [['TOTAL', cop(bruto), 18], [etiqDesc, desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]]
-    : [['TOTAL', cop(neto), 18], [etiqDesc, desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]];
+    ? [
+        ['TOTAL', cop(bruto), 18],
+        [desc ? (nombreDesc ? `Desc. ${nombreDesc}` : 'Descuento') : '', desc ? '-' + cop(desc) : '', 18],
+        ['Abono', abono ? cop(abono) : '', 18],
+        ['Saldo', cop(saldo), 18],
+        ['Total pago', '', 40],
+      ]
+    : [
+        ['TOTAL', cop(neto), 18],
+        ['Abono', abono ? cop(abono) : '', 18],
+        ['Saldo', cop(saldo), 18],
+        ['Total pago', '', 40],
+      ];
+
   const bloqueH = filasT.reduce((a, f) => a + f[2], 0);
-  if (y - bloqueH < 170) { page = pdf.addPage([W, H]); y = H - 50; }
-  const tx = xs[2], tw = tablaW - (tx - MX), LW = 78;
-  // Comentarios
+
+  // Bloque extra con el mensaje del descuento (solo cuando hay nombre/código)
+  const descBloqueH = (!mostrarVal && desc && nombreDesc) ? 20 : 0;
+
+  if (y - bloqueH - descBloqueH < 170) { page = pdf.addPage([W, H]); y = H - 50; }
+
+  // Comentarios (lado izquierdo del bloque de totales)
   const com = [];
   if (p.detalle) com.push(p.detalle);
   else if (p.mensaje) com.push(p.mensaje);
@@ -123,14 +144,27 @@ export async function cotizacionPdf(p) {
     const ls = lineas(ital, 9.5, 'Comentarios: ' + com.join('\n'), tx - MX - 12).slice(0, 6);
     ls.forEach((l, i) => txt(l, MX + 6, y - 14 - i * 12, { font: ital, color: MARRON, size: 9.5 }));
   }
+
+  // Filas de totales (lado derecho)
   let yy = y;
   for (const [k, v, h] of filasT) {
+    if (!k) { yy -= h; continue; } // fila vacía (descuento sin valor)
     rect(tx, yy - h, LW, h, { borderWidth: 0.5 }); rect(tx + LW, yy - h, tw - LW, h, { borderWidth: 0.5 });
-    txt(k, tx + 6, yy - (h > 18 ? 13 : 13), { font: bold, color: MARRON });
-    if (v) derecha(v, MX + tablaW - 6, yy - 13, { font: k === 'Saldo' ? bold : reg });
+    txt(k, tx + 6, yy - 13, { font: bold, color: MARRON, size: k.length > 14 ? 8 : 10 });
+    if (v) derecha(v, MX + tablaWFull - 6, yy - 13, { font: k === 'Saldo' ? bold : reg });
     yy -= h;
   }
-  y -= bloqueH + 26;
+  y -= bloqueH + 10;
+
+  // Cuadro de descuento aplicado (siempre que haya descuento con nombre, visible o no)
+  if (desc && nombreDesc) {
+    const msg = `Descuento aplicado: ${nombreDesc}  -${cop(desc)}`;
+    const msgW = tablaWFull;
+    rect(MX, y - 18, msgW, 18, { color: CREMA, borderWidth: 0.5 });
+    txt(msg, MX + 8, y - 13, { font: ital, color: MARRON, size: 9 });
+    y -= 18;
+  }
+  y -= 16;
 
   // Condiciones
   const dep = p.deposito > 0 ? cop(p.deposito) : 'el valor indicado por ALENA';
