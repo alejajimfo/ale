@@ -124,9 +124,11 @@ label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
 <label>Detalles adicionales <span class="hint">(opcional, lo verá el cliente)</span></label><textarea id="e_det" rows="3" maxlength="4000" placeholder="Ej: colores, horario de montaje…"></textarea>
 <div class="g2">
 <div><label>Valor total (COP) <span class="hint">se suma solo desde la lista</span></label><input id="e_total" type="number" min="0" step="1000"></div>
+<div><label>Descuento (COP) <span class="hint">se resta del total en el PDF</span></label><input id="e_descuento" type="number" min="0" step="1000" placeholder="0"></div>
 <div><label>Abonado (COP)</label><input id="e_abono" type="number" min="0" step="1000"></div>
 <div><label>Depósito de garantía (COP)</label><input id="e_dep" type="number" min="0" step="1000"></div>
 </div>
+<label class="sw" style="margin-top:10px"><input type="checkbox" id="e_mostrar_val" checked><span>Mostrar precios individuales en el PDF y en la vista del cliente<small>Si lo desmarcas, el cliente solo verá el total, el descuento y el saldo. Los precios por ítem quedan ocultos.</small></span></label>
 <label>Notas internas <span class="hint">(el cliente NO las ve)</span></label><textarea id="e_int" rows="2" maxlength="4000"></textarea>
 
 <label class="sw"><input type="checkbox" id="e_vis"><span>Habilitar para el cliente<small>Si está activo, el cliente puede ver este pedido: ingresa su cédula o celular y su código de 5 números.</small></span></label>
@@ -431,13 +433,13 @@ function pintaCal(){
   $('cal-grid').innerHTML=html;
 }
 
-function nuevo(pre){pre=pre||{};abrir({id:null,nombre:pre.nombre||'',cedula:pre.cedula||'',telefono:pre.telefono||'',modalidad:'alquiler',tipo_evento:'',fecha_evento:'',lugar:'',paso:0,historial:{},mensaje:'',detalle:'',total:0,abonado:0,deposito:0,notas_internas:'',visible:false,docs:[]})}
+function nuevo(pre){pre=pre||{};abrir({id:null,nombre:pre.nombre||'',cedula:pre.cedula||'',telefono:pre.telefono||'',modalidad:'alquiler',tipo_evento:'',fecha_evento:'',lugar:'',paso:0,historial:{},mensaje:'',detalle:'',total:0,abonado:0,deposito:0,notas_internas:'',visible:false,descuento:0,mostrar_valores:true,docs:[]})}
 function editar(id){abrir(JSON.parse(JSON.stringify(D.pedidos.find(p=>p.id==id))))}
 function abrir(p){E=p;$('v-list').hidden=true;$('v-edit').hidden=false;$('v-aj').hidden=true;
 $('e-tit').textContent=p.id?`${p.ref} · ${p.nombre}`:'Nuevo pedido';
 $('e_nombre').value=p.nombre||'';$('e_cedula').value=p.cedula||'';$('e_tel').value=p.telefono||'';$('e_mod').value=p.modalidad;$('e_tipo').value=p.tipo_evento||'';
 $('e_fecha').value=p.fecha_evento||'';$('e_lugar').value=p.lugar||'';$('e_msg').value=p.mensaje||'';$('e_det').value=p.detalle||'';
-$('e_total').value=p.total||'';$('e_abono').value=p.abonado||'';$('e_dep').value=p.deposito||'';$('e_int').value=p.notas_internas||'';$('e_vis').checked=!!p.visible;
+$('e_total').value=p.total||'';$('e_abono').value=p.abonado||'';$('e_dep').value=p.deposito||'';$('e_int').value=p.notas_internas||'';$('e_vis').checked=!!p.visible;$('e_descuento').value=p.descuento||'';$('e_mostrar_val').checked=p.mostrar_valores!==false;
 $('e_pin').hidden=!p.id;$('e_pinv').textContent=p.pin||'';$('e_docs').hidden=!p.id;$('e_nodocs').hidden=!!p.id;$('e_del').hidden=!p.id;$('e_wa').hidden=!p.id;
 $('e_rec').value=(D.recogidas&&p.id&&D.recogidas[p.id])||'';$('e_recw').hidden=p.modalidad!='alquiler';E.items=Array.isArray(p.items)?p.items:[];$('k_q').value='';CATSEL=0;pintaCat();items(false);pintaPasos();pintaDocs();window.scrollTo(0,0)}
 const CATS=['Todo','Estructuras','Mobiliario','Postres y torteros','Iluminación','Fondos en tela','Neones','Números gigantes','Alfombras','Personajes'];
@@ -466,7 +468,7 @@ function pintaDocs(){const C={cotizacion:'Cotización',conformidad:'Conformidad'
 $('e_doclist').innerHTML=(E.docs||[]).length?E.docs.map(d=>`<div class="dc"><span>${esc(d.nombre)}<small>${C[d.categoria]||'Otro'} · ${Math.max(1,Math.round(d.tam/1024))} KB · ${d.publico?'visible al cliente':'solo equipo'}</small></span>
 <button class="btn o s" onclick="bajar(${d.id},'${esc(d.nombre).replace(/'/g,'')}')">Abrir</button><button class="btn o s" onclick="visDoc(${d.id},${!d.publico})">${d.publico?'Ocultar':'Mostrar'}</button><button class="btn r s" onclick="borraDoc(${d.id})">Quitar</button></div>`).join(''):'<p class="hint">Sin documentos todavía.</p>'}
 
-function leer(){const n=i=>parseInt($(i).value,10)||0;return{id:E.id,nombre:$('e_nombre').value,cedula:$('e_cedula').value,telefono:$('e_tel').value,modalidad:$('e_mod').value,tipo_evento:$('e_tipo').value,fecha_evento:$('e_fecha').value,lugar:$('e_lugar').value,paso:E.paso,mensaje:$('e_msg').value,detalle:$('e_det').value,items:E.items,total:n('e_total'),abonado:n('e_abono'),deposito:n('e_dep'),notas_internas:$('e_int').value,visible:$('e_vis').checked}}
+function leer(){const n=i=>parseInt($(i).value,10)||0;return{id:E.id,nombre:$('e_nombre').value,cedula:$('e_cedula').value,telefono:$('e_tel').value,modalidad:$('e_mod').value,tipo_evento:$('e_tipo').value,fecha_evento:$('e_fecha').value,lugar:$('e_lugar').value,paso:E.paso,mensaje:$('e_msg').value,detalle:$('e_det').value,items:E.items,total:n('e_total'),abonado:n('e_abono'),deposito:n('e_dep'),notas_internas:$('e_int').value,visible:$('e_vis').checked,descuento:n('e_descuento'),mostrar_valores:$('e_mostrar_val').checked}}
 async function guardar(){const b=$('e_save');b.disabled=true;
 try{const f=leer(),r=await A('guardar',{pedido:f});try{await X('recogida_guardar',{id:r.id,texto:f.modalidad=='alquiler'?$('e_rec').value:''})}catch(e){toast('Pedido guardado, pero no se pudo guardar la recogida.',1)}toast('Pedido guardado ✓');await cargar();
 const p=D.pedidos.find(x=>x.id==r.id);if(p)abrir(JSON.parse(JSON.stringify(p)))}catch(e){toast(e.message,1)}finally{b.disabled=false}}

@@ -27,8 +27,9 @@ function lineas(font, size, texto, ancho) {
   return out;
 }
 
-/** p: fila de pedidos (nombre, telefono, lugar, fecha_evento, items[{n,c,p}], total, abonado, deposito, detalle, mensaje, recogida, modalidad) */
+/** p: fila de pedidos (nombre, telefono, lugar, fecha_evento, items[{n,c,p}], total, abonado, deposito, detalle, mensaje, recogida, modalidad, mostrar_valores, descuento) */
 export async function cotizacionPdf(p) {
+  const mostrarVal = p.mostrar_valores !== false; // true por defecto
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Cotización ALENA - ${limpia(p.nombre)}`);
   pdf.setAuthor('ALENA');
@@ -57,7 +58,10 @@ export async function cotizacionPdf(p) {
 
   // Tabla de ítems
   const items = Array.isArray(p.items) ? p.items : [];
-  const cols = [{ n: 'Ítem', w: 40 }, { n: 'Producto', w: 322 }, { n: 'Cant.', w: 50 }, { n: 'V. unit.', w: 60 }, { n: 'Valor', w: 60 }];
+  // Si mostrarVal=false, se omiten las columnas de precio individual (V. unit. y Valor)
+  const cols = mostrarVal
+    ? [{ n: 'Ítem', w: 40 }, { n: 'Producto', w: 322 }, { n: 'Cant.', w: 50 }, { n: 'V. unit.', w: 60 }, { n: 'Valor', w: 60 }]
+    : [{ n: 'Ítem', w: 40 }, { n: 'Producto', w: 442 }, { n: 'Cant.', w: 50 }];
   const xs = []; let acc = MX; for (const c of cols) { xs.push(acc); acc += c.w; }
   const tablaW = acc - MX, RH = 17;
   y -= 14;
@@ -74,8 +78,10 @@ export async function cotizacionPdf(p) {
       let nombre = limpia(vals[1]); while (nombre.length > 1 && reg.widthOfTextAtSize(nombre, 10) > cols[1].w - 12) nombre = nombre.slice(0, -1);
       txt(nombre, xs[1] + 6, y - 12);
       centro(vals[2], xs[2] + cols[2].w / 2, y - 12);
-      derecha(vals[3], xs[3] + cols[3].w - 5, y - 11.5, { size: 8, color: GRIS });
-      derecha(vals[4], xs[4] + cols[4].w - 5, y - 11.5, { size: 8, color: GRIS });
+      if (mostrarVal) {
+        derecha(vals[3], xs[3] + cols[3].w - 5, y - 11.5, { size: 8, color: GRIS });
+        derecha(vals[4], xs[4] + cols[4].w - 5, y - 11.5, { size: 8, color: GRIS });
+      }
     }
     y -= RH;
   };
@@ -90,12 +96,17 @@ export async function cotizacionPdf(p) {
   // Totales
   const suma = items.reduce((a, it) => a + it.c * it.p, 0);
   const bruto = items.length ? suma : (p.total || 0);
-  const neto = items.length ? (p.total > 0 && p.total <= suma ? p.total : suma) : (p.total || 0);
-  const desc = Math.max(0, bruto - neto);
+  // descuento: primero toma p.descuento (campo explícito), si no hay, calcula diferencia bruto-total
+  const descCampo = Math.max(0, parseInt(p.descuento, 10) || 0);
+  const descCalculado = items.length && p.total > 0 && p.total < bruto ? bruto - p.total : 0;
+  const desc = descCampo || descCalculado;
+  const neto = Math.max(0, bruto - desc);
   const abono = p.abonado || 0;
   const saldo = Math.max(0, neto - abono);
-  // «Total pago» va al final y en blanco: ahí se pone el sello cuando el cliente paga todo
-  const filasT = [['TOTAL', cop(bruto), 18], ['Descuento', desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]];
+  // Filas de totales según si se muestran o no los valores individuales
+  const filasT = mostrarVal
+    ? [['TOTAL', cop(bruto), 18], ['Descuento', desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]]
+    : [['TOTAL', cop(neto), 18], ['Descuento', desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]];
   const bloqueH = filasT.reduce((a, f) => a + f[2], 0);
   if (y - bloqueH < 170) { page = pdf.addPage([W, H]); y = H - 50; }
   const tx = xs[2], tw = tablaW - (tx - MX), LW = 78;

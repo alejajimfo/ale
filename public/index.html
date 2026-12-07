@@ -476,15 +476,15 @@ const rc=p.modalidad=='alquiler'&&i==6&&PX.rec[p.id]?`<span class="rec">📦 Rec
 return`<div class="tp ${c}"><i>${c=='d'?'✓':i+1}</i><div>${esc(n)}${p.fechas[i]&&i<=p.paso?`<small>${fmtI(p.fechas[i])}</small>`:''}${rc}</div></div>`}).join('')+'</div>'}
 function pdVer(){$('pd-code').hidden=true;$('pd-admin').hidden=true;$('pd-ch').hidden=true;
 const r=$('pd-res');r.hidden=false;
-r.innerHTML=PD.map(p=>{const saldo=Math.max(0,p.total-p.abonado);
+r.innerHTML=PD.map(p=>{const neto=Math.max(0,p.total-(p.descuento||0));const saldo=Math.max(0,neto-p.abonado);
 return`<article class="pdc"><div class="meta">Pedido ${esc(p.ref)} · ${p.modalidad=='decoracion'?'Decoración con montaje':'Alquiler simple'}</div>
 <h3>${esc(p.tipo_evento||'Tu evento')}</h3>
 <div class="meta">${[p.fecha_evento?fmtF(p.fecha_evento):'',p.lugar].filter(Boolean).map(esc).join(' · ')}</div>
 <span class="est">${esc(p.pasos[Math.min(p.paso,p.pasos.length-1)])}</span>
 ${linea(p)}
 ${p.mensaje?`<div class="msg">${esc(p.mensaje)}</div>`:''}
-${p.total?`<h4>Cotización</h4><div class="eco"><div><small>Total</small><b>${cop(p.total)}</b></div><div><small>Abonado</small><b>${cop(p.abonado)}</b></div><div><small>Saldo</small><b>${cop(saldo)}</b></div>${p.deposito?`<div><small>Depósito de garantía</small><b>${cop(p.deposito)}</b></div>`:''}</div>`:''}
-${p.items&&p.items.length?`<h4>Piezas y servicios</h4><ol class="its">`+p.items.map(it=>`<li><b>${cop(it.c*it.p)}</b>${it.c} × ${esc(it.n)}</li>`).join('')+'</ol>':''}
+${p.total?`<h4>Cotización</h4><div class="eco">${p.mostrar_valores!==false?`<div><small>Total</small><b>${cop(p.total)}</b></div>`:`<div><small>Total</small><b>${cop(Math.max(0,p.total-(p.descuento||0)))}</b></div>`}<div><small>Abonado</small><b>${cop(p.abonado)}</b></div><div><small>Saldo</small><b>${cop(saldo)}</b></div>${p.descuento>0?`<div><small>Descuento aplicado</small><b style="color:#c62828">-${cop(p.descuento)}</b></div>`:''} ${p.deposito?`<div><small>Depósito de garantía</small><b>${cop(p.deposito)}</b></div>`:''}</div>`:''}
+${p.items&&p.items.length?p.mostrar_valores!==false?`<h4>Piezas y servicios</h4><ol class="its">`+p.items.map(it=>`<li><b>${cop(it.c*it.p)}</b>${it.c} × ${esc(it.n)}</li>`).join('')+'</ol>':`<h4>Piezas y servicios</h4><ol class="its">`+p.items.map(it=>`<li>${it.c} × ${esc(it.n)}</li>`).join('')+'</ol>':''}
 ${p.detalle?`<h4>Más detalles</h4><div class="det">${esc(p.detalle)}</div>`:''}
 ${p.docs.length?`<h4>Documentos</h4>`+p.docs.map(d=>`<div class="dc"><span>${esc(d.nombre)}<small>${CAT_DOC[d.categoria]||'Documento'} · ${Math.max(1,Math.round(d.tam/1024))} KB</small></span><span style="display:flex;gap:6px;flex-wrap:wrap">${/^(application\/pdf|image\/)/.test(d.tipo||'')?`<button class="btn" onclick="pdVerDoc(${d.id})">Ver</button>`:''}<button class="btn o" onclick="pdDoc(${d.id})">Descargar</button></span></div>`).join(''):''}
 ${opinionHtml(p)}
