@@ -123,10 +123,15 @@ label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
 <div id="k_list"></div><p class="hint" id="k_sum" style="text-align:right;font-weight:500"></p></div>
 <label>Detalles adicionales <span class="hint">(opcional, lo verá el cliente)</span></label><textarea id="e_det" rows="3" maxlength="4000" placeholder="Ej: colores, horario de montaje…"></textarea>
 <div class="g2">
-<div><label>Valor total (COP) <span class="hint">se suma solo desde la lista</span></label><input id="e_total" type="number" min="0" step="1000"></div>
-<div><label>Descuento (COP) <span class="hint">se resta del total en el PDF</span></label><input id="e_descuento" type="number" min="0" step="1000" placeholder="0"></div>
+<div><label>Valor total (COP) <span class="hint">se suma solo desde la lista</span></label><input id="e_total" type="number" min="0" step="1000" oninput="actuNeto()"></div>
+<div><label>Descuento (COP) <span class="hint">se resta del total en el PDF</span></label><input id="e_descuento" type="number" min="0" step="1000" placeholder="0" oninput="actuNeto()"></div>
+<div><label>Código o nombre del descuento <span class="hint">opcional · lo ve el cliente en el PDF</span></label><input id="e_nombre_descuento" maxlength="120" placeholder="Ej: BODA2025 o Descuento especial"></div>
 <div><label>Abonado (COP)</label><input id="e_abono" type="number" min="0" step="1000"></div>
 <div><label>Depósito de garantía (COP)</label><input id="e_dep" type="number" min="0" step="1000"></div>
+</div>
+<div id="e_neto_row" hidden style="background:#fff;border-radius:14px;padding:12px 16px;margin-top:8px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:15px">
+  <span>Total a cobrar: <b id="e_neto_val" style="font-size:18px;color:var(--accd)"></b></span>
+  <span id="e_neto_pct" style="color:var(--ok);font-size:13px"></span>
 </div>
 <label class="sw" style="margin-top:10px"><input type="checkbox" id="e_mostrar_val" checked><span>Mostrar precios individuales en el PDF y en la vista del cliente<small>Si lo desmarcas, el cliente solo verá el total, el descuento y el saldo. Los precios por ítem quedan ocultos.</small></span></label>
 <label>Notas internas <span class="hint">(el cliente NO las ve)</span></label><textarea id="e_int" rows="2" maxlength="4000"></textarea>
@@ -433,13 +438,13 @@ function pintaCal(){
   $('cal-grid').innerHTML=html;
 }
 
-function nuevo(pre){pre=pre||{};abrir({id:null,nombre:pre.nombre||'',cedula:pre.cedula||'',telefono:pre.telefono||'',modalidad:'alquiler',tipo_evento:'',fecha_evento:'',lugar:'',paso:0,historial:{},mensaje:'',detalle:'',total:0,abonado:0,deposito:0,notas_internas:'',visible:false,descuento:0,mostrar_valores:true,docs:[]})}
+function nuevo(pre){pre=pre||{};abrir({id:null,nombre:pre.nombre||'',cedula:pre.cedula||'',telefono:pre.telefono||'',modalidad:'alquiler',tipo_evento:'',fecha_evento:'',lugar:'',paso:0,historial:{},mensaje:'',detalle:'',total:0,abonado:0,deposito:0,notas_internas:'',visible:false,descuento:0,nombre_descuento:'',mostrar_valores:true,docs:[]})}
 function editar(id){abrir(JSON.parse(JSON.stringify(D.pedidos.find(p=>p.id==id))))}
 function abrir(p){E=p;$('v-list').hidden=true;$('v-edit').hidden=false;$('v-aj').hidden=true;
 $('e-tit').textContent=p.id?`${p.ref} · ${p.nombre}`:'Nuevo pedido';
 $('e_nombre').value=p.nombre||'';$('e_cedula').value=p.cedula||'';$('e_tel').value=p.telefono||'';$('e_mod').value=p.modalidad;$('e_tipo').value=p.tipo_evento||'';
 $('e_fecha').value=p.fecha_evento||'';$('e_lugar').value=p.lugar||'';$('e_msg').value=p.mensaje||'';$('e_det').value=p.detalle||'';
-$('e_total').value=p.total||'';$('e_abono').value=p.abonado||'';$('e_dep').value=p.deposito||'';$('e_int').value=p.notas_internas||'';$('e_vis').checked=!!p.visible;$('e_descuento').value=p.descuento||'';$('e_mostrar_val').checked=p.mostrar_valores!==false;
+$('e_total').value=p.total||'';$('e_abono').value=p.abonado||'';$('e_dep').value=p.deposito||'';$('e_int').value=p.notas_internas||'';$('e_vis').checked=!!p.visible;$('e_descuento').value=p.descuento||'';$('e_nombre_descuento').value=p.nombre_descuento||'';$('e_mostrar_val').checked=p.mostrar_valores!==false;actuNeto();
 $('e_pin').hidden=!p.id;$('e_pinv').textContent=p.pin||'';$('e_docs').hidden=!p.id;$('e_nodocs').hidden=!!p.id;$('e_del').hidden=!p.id;$('e_wa').hidden=!p.id;
 $('e_rec').value=(D.recogidas&&p.id&&D.recogidas[p.id])||'';$('e_recw').hidden=p.modalidad!='alquiler';E.items=Array.isArray(p.items)?p.items:[];$('k_q').value='';CATSEL=0;pintaCat();items(false);pintaPasos();pintaDocs();window.scrollTo(0,0)}
 const CATS=['Todo','Estructuras','Mobiliario','Postres y torteros','Iluminación','Fondos en tela','Neones','Números gigantes','Alfombras','Personajes'];
@@ -458,7 +463,7 @@ function quick(t){$('o_n').value=t;$('o_p').focus()}
 function qty(i,d){E.items[i].c=Math.max(1,Math.min(999,E.items[i].c+d));items(true)}
 function items(setTotal){const L=E.items;
 $('k_list').innerHTML=L.length?L.map((it,i)=>`<div class="kl"><span class="kn">${i+1}.</span><span class="kt">${esc(it.n)}</span><span class="qt"><button type="button" onclick="qty(${i},-1)">–</button><b>${it.c}</b><button type="button" onclick="qty(${i},1)">+</button></span><input type="number" min="0" step="1000" value="${it.p}" title="Valor c/u" onchange="E.items[${i}].p=parseInt(this.value,10)||0;items(true)"><span class="ks">${cop(it.c*it.p)}</span><button type="button" class="btn r s" onclick="E.items.splice(${i},1);items(true)">✕</button></div>`).join(''):'<p class="hint">Aún no hay nada. Toca una pieza del catálogo o agrega algo en «Otros».</p>';
-const sum=L.reduce((a,it)=>a+it.c*it.p,0);$('k_sum').textContent=L.length?'Suma de la lista: '+cop(sum):'';if(setTotal&&L.length)$('e_total').value=sum}
+const sum=L.reduce((a,it)=>a+it.c*it.p,0);$('k_sum').textContent=L.length?'Suma de la lista: '+cop(sum):'';if(setTotal&&L.length){$('e_total').value=sum;actuNeto();}}
 function volver(){E=null;tab('p');lista()}
 function pintaPasos(){const P=D.pasos[E.modalidad]||[];if(E.paso>=P.length)E.paso=P.length-1;
 $('e_pasos').innerHTML=P.map((n,i)=>{const c=i<E.paso?'d':i==E.paso?'c':'';const f=E.historial&&E.historial[i]&&i<=E.paso?new Date(E.historial[i]).toLocaleDateString('es-CO',{day:'numeric',month:'short',timeZone:'America/Bogota'}):'';
@@ -468,7 +473,8 @@ function pintaDocs(){const C={cotizacion:'Cotización',conformidad:'Conformidad'
 $('e_doclist').innerHTML=(E.docs||[]).length?E.docs.map(d=>`<div class="dc"><span>${esc(d.nombre)}<small>${C[d.categoria]||'Otro'} · ${Math.max(1,Math.round(d.tam/1024))} KB · ${d.publico?'visible al cliente':'solo equipo'}</small></span>
 <button class="btn o s" onclick="bajar(${d.id},'${esc(d.nombre).replace(/'/g,'')}')">Abrir</button><button class="btn o s" onclick="visDoc(${d.id},${!d.publico})">${d.publico?'Ocultar':'Mostrar'}</button><button class="btn r s" onclick="borraDoc(${d.id})">Quitar</button></div>`).join(''):'<p class="hint">Sin documentos todavía.</p>'}
 
-function leer(){const n=i=>parseInt($(i).value,10)||0;return{id:E.id,nombre:$('e_nombre').value,cedula:$('e_cedula').value,telefono:$('e_tel').value,modalidad:$('e_mod').value,tipo_evento:$('e_tipo').value,fecha_evento:$('e_fecha').value,lugar:$('e_lugar').value,paso:E.paso,mensaje:$('e_msg').value,detalle:$('e_det').value,items:E.items,total:n('e_total'),abonado:n('e_abono'),deposito:n('e_dep'),notas_internas:$('e_int').value,visible:$('e_vis').checked,descuento:n('e_descuento'),mostrar_valores:$('e_mostrar_val').checked}}
+function actuNeto(){const t=parseInt($('e_total').value,10)||0,d=parseInt($('e_descuento').value,10)||0;const row=$('e_neto_row');if(!t){row.hidden=true;return}row.hidden=false;const neto=Math.max(0,t-d);$('e_neto_val').textContent=cop(neto);const pct=$('e_neto_pct');if(d>0&&t>0){const p=Math.round(d/t*100);pct.textContent=`Descuento ${p}% (${cop(d)} menos)`}else{pct.textContent=''}}
+function leer(){const n=i=>parseInt($(i).value,10)||0;return{id:E.id,nombre:$('e_nombre').value,cedula:$('e_cedula').value,telefono:$('e_tel').value,modalidad:$('e_mod').value,tipo_evento:$('e_tipo').value,fecha_evento:$('e_fecha').value,lugar:$('e_lugar').value,paso:E.paso,mensaje:$('e_msg').value,detalle:$('e_det').value,items:E.items,total:n('e_total'),abonado:n('e_abono'),deposito:n('e_dep'),notas_internas:$('e_int').value,visible:$('e_vis').checked,descuento:n('e_descuento'),nombre_descuento:$('e_nombre_descuento').value.trim(),mostrar_valores:$('e_mostrar_val').checked}}
 async function guardar(){const b=$('e_save');b.disabled=true;
 try{const f=leer(),r=await A('guardar',{pedido:f});try{await X('recogida_guardar',{id:r.id,texto:f.modalidad=='alquiler'?$('e_rec').value:''})}catch(e){toast('Pedido guardado, pero no se pudo guardar la recogida.',1)}toast('Pedido guardado ✓');await cargar();
 const p=D.pedidos.find(x=>x.id==r.id);if(p)abrir(JSON.parse(JSON.stringify(p)))}catch(e){toast(e.message,1)}finally{b.disabled=false}}

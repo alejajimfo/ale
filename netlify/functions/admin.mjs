@@ -76,17 +76,17 @@ async function guardar(b) {
   const vals = [nombre, cedula, telefono, modalidad, texto(p.tipo_evento, 120), fecha, texto(p.lugar, 200), paso,
     JSON.stringify(historial), texto(p.mensaje, 1500), texto(p.detalle, 4000), entero(p.total), entero(p.abonado),
     entero(p.deposito), texto(p.notas_internas, 4000), visible, JSON.stringify(limpiarItems(p.items)), recogida,
-    p.mostrar_valores !== false, entero(p.descuento)];
+    p.mostrar_valores !== false, entero(p.descuento), texto(p.nombre_descuento, 120)];
 
   if (Number.isInteger(id)) {
     await q(`UPDATE pedidos SET nombre=$1, cedula=$2, telefono=$3, modalidad=$4, tipo_evento=$5, fecha_evento=$6::date,
              lugar=$7, paso=$8::int, historial=$9::jsonb, mensaje=$10, detalle=$11, total=$12::int, abonado=$13::int,
              deposito=$14::int, notas_internas=$15, visible=$16::boolean, items=$17::jsonb, recogida=$18,
-             mostrar_valores=$19::boolean, descuento=$20::int, actualizado=now() WHERE id=$21::int`, [...vals, id]);
+             mostrar_valores=$19::boolean, descuento=$20::int, nombre_descuento=$21, actualizado=now() WHERE id=$22::int`, [...vals, id]);
   } else {
     id = (await q(`INSERT INTO pedidos (nombre, cedula, telefono, modalidad, tipo_evento, fecha_evento, lugar, paso, historial,
-             mensaje, detalle, total, abonado, deposito, notas_internas, visible, items, recogida, mostrar_valores, descuento, pin)
-             VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8::int,$9::jsonb,$10,$11,$12::int,$13::int,$14::int,$15,$16::boolean,$17::jsonb,$18,$19::boolean,$20::int,$21) RETURNING id`, [...vals, await pinParaCliente(cedula, telefono)]))[0].id;
+             mensaje, detalle, total, abonado, deposito, notas_internas, visible, items, recogida, mostrar_valores, descuento, nombre_descuento, pin)
+             VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8::int,$9::jsonb,$10,$11,$12::int,$13::int,$14::int,$15,$16::boolean,$17::jsonb,$18,$19::boolean,$20::int,$21,$22) RETURNING id`, [...vals, await pinParaCliente(cedula, telefono)]))[0].id;
   }
   await asegurarPin(id);
   // La cotización en PDF se crea sola al guardar; si falla, el pedido igual queda guardado.
@@ -99,7 +99,7 @@ async function guardar(b) {
 // (los documentos que sube el equipo a mano no se tocan).
 const PREFIJO_COT = 'Cotización ALENA';
 async function generarCotizacion(id) {
-  const p = (await q(`SELECT nombre, telefono, lugar, to_char(fecha_evento, 'YYYY-MM-DD') AS fecha_evento, items, total, abonado, deposito, detalle, mensaje, recogida, modalidad, mostrar_valores, descuento
+  const p = (await q(`SELECT nombre, telefono, lugar, to_char(fecha_evento, 'YYYY-MM-DD') AS fecha_evento, items, total, abonado, deposito, detalle, mensaje, recogida, modalidad, mostrar_valores, descuento, nombre_descuento
                       FROM pedidos WHERE id = $1::int`, [id]))[0];
   if (!p) return null;
   const bytes = Buffer.from(await cotizacionPdf(p));

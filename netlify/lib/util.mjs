@@ -49,6 +49,7 @@ const SCHEMA = [
   `ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS recogida text`,
   `ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mostrar_valores boolean NOT NULL DEFAULT true`,
   `ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS descuento int NOT NULL DEFAULT 0`,
+  `ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS nombre_descuento text`,
   `CREATE TABLE IF NOT EXISTS opiniones (
     id serial PRIMARY KEY,
     pedido_id int REFERENCES pedidos(id) ON DELETE SET NULL,
@@ -184,7 +185,7 @@ export const pin4 = pin5; // compatibilidad con código antiguo
 /* ---------- Pedido -> objeto JSON ---------- */
 export const COLS_PEDIDO = `id, items, pin, nombre, cedula, telefono, modalidad, tipo_evento,
   to_char(fecha_evento, 'YYYY-MM-DD') AS fecha_evento, lugar, paso, historial, mensaje, detalle,
-  total, abonado, deposito, notas_internas, visible, recogida, mostrar_valores, descuento`;
+  total, abonado, deposito, notas_internas, visible, recogida, mostrar_valores, descuento, nombre_descuento`;
 
 export function paraCliente(p, docs = [], ops = []) {
   const pasos = PASOS[p.modalidad] || PASOS.alquiler;
@@ -209,6 +210,7 @@ export function paraCliente(p, docs = [], ops = []) {
     deposito: p.deposito,
     mostrar_valores: p.mostrar_valores !== false,
     descuento: p.descuento || 0,
+    nombre_descuento: p.nombre_descuento || null,
     docs: docs.filter((d) => d.pedido_id === p.id).map((d) => ({ id: d.id, nombre: d.nombre, tipo: d.tipo, categoria: d.categoria, tam: d.tam })),
   };
 }

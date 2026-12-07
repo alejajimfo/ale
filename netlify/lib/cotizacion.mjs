@@ -103,10 +103,13 @@ export async function cotizacionPdf(p) {
   const neto = Math.max(0, bruto - desc);
   const abono = p.abonado || 0;
   const saldo = Math.max(0, neto - abono);
+  // Etiqueta del descuento: si tiene nombre/código se muestra, si no dice solo "Descuento"
+  const nombreDesc = p.nombre_descuento ? limpia(p.nombre_descuento) : '';
+  const etiqDesc = nombreDesc ? `Desc. ${nombreDesc}` : 'Descuento';
   // Filas de totales según si se muestran o no los valores individuales
   const filasT = mostrarVal
-    ? [['TOTAL', cop(bruto), 18], ['Descuento', desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]]
-    : [['TOTAL', cop(neto), 18], ['Descuento', desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]];
+    ? [['TOTAL', cop(bruto), 18], [etiqDesc, desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]]
+    : [['TOTAL', cop(neto), 18], [etiqDesc, desc ? '-' + cop(desc) : '', 18], ['Abono', abono ? cop(abono) : '', 18], ['Saldo', cop(saldo), 18], ['Total pago', '', 40]];
   const bloqueH = filasT.reduce((a, f) => a + f[2], 0);
   if (y - bloqueH < 170) { page = pdf.addPage([W, H]); y = H - 50; }
   const tx = xs[2], tw = tablaW - (tx - MX), LW = 78;
