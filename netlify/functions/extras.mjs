@@ -211,9 +211,127 @@ async function admin(b) {
       }
       return json({ ok: true, importados });
     }
+    // ---- Catálogo (gestión admin) ----
+    case 'catalogo_admin_listar': {
+      const r = await q(`SELECT id, slug, nombre, precio, precio_oferta, categoria, descripcion, etiqueta, visible, orden FROM catalogo ORDER BY orden, id`);
+      return json({ catalogo: r });
+    }
+    case 'catalogo_guardar': {
+      const { id, nombre, precio, precio_oferta, descripcion, etiqueta, visible, orden } = b;
+      if (!id) return json({ error: 'id requerido.' }, 400);
+      await q(`UPDATE catalogo SET nombre=$2, precio=$3, precio_oferta=$4, descripcion=$5, etiqueta=$6, visible=$7, orden=$8 WHERE id=$1::int`,
+        [parseInt(id,10), String(nombre||'').trim().slice(0,120)||'Sin nombre', Math.max(0,parseInt(precio,10)||0), precio_oferta?Math.max(0,parseInt(precio_oferta,10)||0):null, texto(descripcion,300)||null, texto(etiqueta,60)||null, visible!==false, Math.max(0,parseInt(orden,10)||0)]);
+      return json({ ok: true });
+    }
+    case 'catalogo_item_nuevo': {
+      const slug = String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,60);
+      const nombre = String(b.nombre||'').trim().slice(0,120);
+      const precio = Math.max(0,parseInt(b.precio,10)||0);
+      const categoria = Math.max(1,Math.min(9,parseInt(b.categoria,10)||1));
+      if (!slug||!nombre||!precio) return json({ error: 'slug, nombre y precio son requeridos.' }, 400);
+      try {
+        const r = await q(`INSERT INTO catalogo (slug,nombre,precio,categoria,descripcion,etiqueta,visible,orden) VALUES ($1,$2,$3,$4,$5,$6,true,(SELECT COALESCE(MAX(orden),0)+10 FROM catalogo WHERE categoria=$4::int)) RETURNING id`,
+          [slug, nombre, precio, categoria, texto(descripcion,300)||null, texto(etiqueta,60)||null]);
+        return json({ ok: true, id: r[0].id });
+      } catch(e) {
+        if (e.code==='23505') return json({ error: 'Ya existe un ítem con ese slug.' }, 400);
+        throw e;
+      }
+    }
+    case 'catalogo_item_eliminar': {
+      const id = parseInt(b.id,10);
+      if (!Number.isInteger(id)) return json({ error: 'id no válido.' }, 400);
+      await q(`DELETE FROM catalogo WHERE id=$1::int`, [id]);
+      return json({ ok: true });
+    }
+    case 'catalogo_inicializar': {
+      const count = await q(`SELECT COUNT(*)::int AS n FROM catalogo`);
+      if (count[0].n > 0) return json({ ok: true, msg: 'El catálogo ya tiene ítems.', total: count[0].n });
+      const items = [
+        ['arco-ovalado','Arco ovalado (c/u)',20000,1,'Tamaños 2,00 · 1,80 · 1,00 m',10],
+        ['arco-ovalado3','Arcos ovalados (las tres)',50000,1,'Los 3 tamaños juntos',20],
+        ['circular','Estructura circular',50000,1,'2,00 m',30],
+        ['corazon','Estructura corazón',50000,1,'2,00 m',40],
+        ['cuadrada','Estructura cuadrada',50000,1,'2,00 m',50],
+        ['mesas','Mesa redonda (c/u)',20000,1,'Tamaños 1 m · 80 cm · 60 cm',60],
+        ['mesas3','Mesas redondas (las tres)',50000,1,'Los 3 tamaños juntos',70],
+        ['silla-trono','Silla trono',150000,2,'1,80 m de altura, acabado dorado',10],
+        ['bandeja','Bandeja de exhibición',15000,3,'Tres niveles, blanca con detalle dorado',10],
+        ['torteros-dorados','Torteros dorados (c/u)',15000,3,'Set de 3 por $30.000',20],
+        ['torteros-dorados3','Torteros dorados (set x3)',30000,3,'Los 3 tamaños',30],
+        ['soporte-encaje','Soporte de postres encaje',15000,3,'Dos bandejas caladas',40],
+        ['soporte-carruaje','Soporte de postres carruaje',20000,3,'Estructura dorada de tres niveles',50],
+        ['torteros-cristal','Torteros de cristal (c/u)',20000,3,'Set de 3 por $50.000',60],
+        ['torteros-cristal3','Torteros de cristal (set x3)',50000,3,'Los 3 tamaños',70],
+        ['velas-led','12 velas LED',25000,4,'Luz cálida y romántica',10],
+        ['portavelas','Portavelas x3',20000,4,'Cristal y dorado',20],
+        ['flor-nube','Flor nube',10000,4,'Ramo de gypsophila',30],
+        ['tela-nino','Tela niño o niña',15000,5,'Fondo temático "Boy or Girl"',10],
+        ['tela-rosa','Tela rosa',15000,5,'Fondo liso rosado',20],
+        ['tela-azul','Tela azul',15000,5,'Fondo liso azul',30],
+        ['tela-blanca','Tela blanca',15000,5,'Fondo liso blanco',40],
+        ['neon-quince','Neón "Mis Quince Años"',50000,6,'Letrero LED luz cálida',10],
+        ['neon-bautizo','Neón "Mi Bautizo"',50000,6,'Letrero LED luz cálida',20],
+        ['neon-cumple','Neón "Feliz Cumpleaños"',50000,6,'Letrero LED luz cálida',30],
+        ['neon-grad','Neón "Congrats Grad"',50000,6,'Letrero LED luz cálida',40],
+        ['neon-siempre','Neón "Siempre fuiste tú"',50000,6,'Letrero LED luz cálida',50],
+        ['neon-mejor','Neón "Mejor juntos"',50000,6,'Letrero LED luz cálida',60],
+        ['neon-happy','Neón "Feliz cumpleaños" (inglés)',50000,6,'Letrero LED luz cálida',70],
+        ['neon-juntos','Neón "Juntos para siempre"',50000,6,'Letrero LED luz cálida',80],
+        ['neon-ohbebe','Neón "Oh bebé"',50000,6,'Letrero LED luz blanca',90],
+        ['neon-casarte','Neón "¿Quieres casarte conmigo?"',50000,6,'Letrero LED luz cálida',100],
+        ['num-0','Número gigante 0',50000,7,'1 m con luces tipo marquesina',10],
+        ['num-1','Número gigante 1',50000,7,'1 m con luces tipo marquesina',20],
+        ['num-2','Número gigante 2',50000,7,'1 m con luces tipo marquesina',30],
+        ['num-3','Número gigante 3',50000,7,'1 m con luces tipo marquesina',40],
+        ['num-4','Número gigante 4',50000,7,'1 m con luces tipo marquesina',50],
+        ['num-5','Número gigante 5',50000,7,'1 m con luces tipo marquesina',60],
+        ['num-6','Número gigante 6',50000,7,'1 m con luces tipo marquesina',70],
+        ['num-7','Número gigante 7',50000,7,'1 m con luces tipo marquesina',80],
+        ['num-8','Número gigante 8',50000,7,'1 m con luces tipo marquesina',90],
+        ['num-9','Número gigante 9',50000,7,'1 m con luces tipo marquesina',100],
+        ['alfombra-cafe','Alfombra café/beige',40000,8,'1,00 m x 1,50 m',10],
+        ['alfombra-gris','Alfombra gris claro',40000,8,'1,00 m x 1,50 m',20],
+        ['pj-woody','Woody',50000,9,'Personaje de 1 m de altura',10],
+        ['pj-tiro-al-blanco','Tiro al Blanco',50000,9,'Personaje de 1 m de altura',20],
+        ['pj-jessie','Jessie',50000,9,'Personaje de 1 m de altura',30],
+        ['pj-guerreras-kpop','Guerreras KPop',50000,9,'Personaje de 1 m de altura',40],
+        ['pj-winnie-poh','Winnie Poh',50000,9,'Personaje de 1 m de altura',50],
+        ['pj-igor','Igor',50000,9,'Personaje de 1 m de altura',60],
+        ['pj-buzz','Buzz',50000,9,'Personaje de 1 m de altura',70],
+        ['pj-stitch','Stitch',50000,9,'Personaje de 1 m de altura',80],
+        ['pj-sailor-moon','Sailor Moon',50000,9,'Personaje de 1 m de altura',90],
+        ['pj-mickey-mouse','Mickey Mouse',65000,9,'Personaje de 1 m de altura',100],
+        ['pj-bluey','Bluey Heeler',50000,9,'Personaje de 1 m de altura',110],
+        ['pj-bingo','Bingo Heeler',50000,9,'Personaje de 1 m de altura',120],
+        ['pj-jefe-panales','Jefe en pañales',50000,9,'Personaje de 1 m de altura',130],
+        ['pj-goku-bebe','Goku bebé',50000,9,'Personaje de 1 m de altura',140],
+        ['pj-nina-graduada','Niña graduada',50000,9,'Personaje de 1 m de altura',150],
+        ['pj-snoopy','Snoopy',50000,9,'Personaje de 1 m de altura',160],
+        ['pj-jirafa','Jirafa',50000,9,'Personaje de 1 m de altura',170],
+        ['pj-leon','León',65000,9,'Personaje de 1 m de altura',180],
+        ['pj-oveja','Oveja',50000,9,'Personaje de 1 m de altura',190],
+        ['pj-angel','Ángel',50000,9,'Personaje de 1 m de altura',200],
+        ['pj-vaquita','Vaquita',50000,9,'Personaje de 1 m de altura',210],
+        ['pj-cebra','Cebra',50000,9,'Personaje de 1 m de altura',220],
+        ['pj-conejo','Conejo',50000,9,'Personaje de 1 m de altura',230],
+        ['pj-burro-shrek','Bebé burro Shrek',50000,9,'Personaje de 1 m de altura',240],
+        ['pj-elefante','Elefante',50000,9,'Personaje de 1 m de altura',250],
+        ['pj-bebes-shrek','Bebés Shrek',50000,9,'Personaje de 1 m de altura',260],
+        ['pj-hada-luna','Hada luna',50000,9,'Personaje de 1 m de altura',270],
+        ['pj-hada-hoja','Hada hoja',50000,9,'Personaje de 1 m de altura',280],
+        ['pj-conejo-mariposa','Conejo mariposa',50000,9,'Personaje de 1 m de altura',290],
+        ['pj-conejo-bailarina','Conejo bailarina',50000,9,'Personaje de 1 m de altura',300],
+      ];
+      for (const [slug,nombre,precio,cat,desc,orden] of items) {
+        await q(`INSERT INTO catalogo (slug,nombre,precio,categoria,descripcion,visible,orden) VALUES ($1,$2,$3,$4,$5,true,$6) ON CONFLICT (slug) DO NOTHING`,
+          [slug,nombre,precio,cat,desc,orden]);
+      }
+      const total = (await q(`SELECT COUNT(*)::int AS n FROM catalogo`))[0].n;
+      return json({ ok: true, total });
+    }
     // Buscar cliente por teléfono para autocompletar en nuevo pedido
-    case 'buscar_contacto': {
-      const tel = texto(b.telefono, 30);
+    case 'buscar_contacto': {      const tel = texto(b.telefono, 30);
       if (!tel) return json({ encontrado: false });
       // Busca primero en pedidos existentes
       const enPedido = await q(`SELECT nombre, cedula, telefono FROM pedidos WHERE telefono=$1 LIMIT 1`, [tel]);
@@ -272,6 +390,12 @@ export default async (req) => {
     if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
     // Validar código de descuento: acción pública, sin token
     const b = await req.json().catch(() => ({}));
+    // ── CATÁLOGO PÚBLICO ─────────────────────────────────────────────
+    if (b.accion === 'catalogo_listar') {
+      const r = await q(`SELECT id, slug, nombre, precio, precio_oferta, categoria, descripcion, etiqueta FROM catalogo WHERE visible=true ORDER BY orden, id`);
+      // Si la tabla está vacía, devolver vacío y el frontend usa el hardcoded
+      return json({ catalogo: r }, 200);
+    }
     if (b.accion === 'codigo_validar') {
       const cod = String(b.codigo || '').trim().toUpperCase().replace(/\s+/g, '');
       if (!cod) return json({ error: 'Escribe un código.' }, 400);

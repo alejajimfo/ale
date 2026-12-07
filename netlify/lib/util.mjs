@@ -82,6 +82,18 @@ const SCHEMA = [
     en timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS intentos_idx ON intentos (ip, clase, en)`,
+  `CREATE TABLE IF NOT EXISTS catalogo (
+    id serial PRIMARY KEY,
+    slug text NOT NULL UNIQUE,
+    nombre text NOT NULL,
+    precio int NOT NULL DEFAULT 0,
+    precio_oferta int,
+    categoria int NOT NULL DEFAULT 1,
+    descripcion text,
+    etiqueta text,
+    visible boolean NOT NULL DEFAULT true,
+    orden int NOT NULL DEFAULT 0
+  )`,
 ];
 
 let _ready;
